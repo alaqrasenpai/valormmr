@@ -1,0 +1,15 @@
+{
+  "name": "valormmr",
+  "version": "1.0.0",
+  "description": "Valorant RR / rank history / hidden MMR estimator by Name#Tag",
+  "main": "server.js",
+  "type": "module",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "license": "MIT"
+}

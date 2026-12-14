@@ -1,0 +1,14 @@
+# API server for the GitHub Pages site (Render free plan)
+services:
+  - type: web
+    name: valormmr
+    runtime: node
+    plan: free
+    buildCommand: "true"
+    startCommand: npm start
+    healthCheckPath: /api/status
+    envVars:
+      - key: HENRIK_API_KEY
+        sync: false # typed in the Render dashboard, never stored in the repository
+      - key: ALLOWED_ORIGIN # sites allowed to call this API, separated by commas
+        value: https://alaqrasenpai.github.io

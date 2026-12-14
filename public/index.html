@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ValorMMR — فحص الرانك والـ Hidden MMR</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="live.css" />
+</head>
+<body>
+  <header class="top">
+    <div class="brand">VALOR<span>MMR</span></div>
+    <nav class="nav">
+      <a href="./" class="active">بحث عن لاعب</a>
+      <a href="live.html">مباشر <i class="live-dot"></i></a>
+    </nav>
+    <form id="search" class="search" autocomplete="off">
+      <div class="ac-wrap">
+        <input id="riotId" placeholder="الاسم#التاق  مثال: TenZ#0505" dir="ltr" required
+               role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="acList" />
+        <ul id="acList" class="ac-list hidden" role="listbox"></ul>
+      </div>
+      <select id="region" title="السيرفر">
+        <option value="">تلقائي</option>
+        <option value="eu">EU</option>
+        <option value="na">NA</option>
+        <option value="ap">AP</option>
+        <option value="kr">KR</option>
+        <option value="latam">LATAM</option>
+        <option value="br">BR</option>
+      </select>
+      <button type="submit">بحث</button>
+    </form>
+  </header>
+
+  <div id="demoBanner" class="banner hidden">
+    وضع تجريبي: لا يوجد مفتاح API — البيانات المعروضة وهمية. ضع <code>HENRIK_API_KEY</code> في ملف <code>.env</code> لعرض بيانات حقيقية.
+  </div>
+
+  <main>
+    <div id="msg" class="msg hidden"></div>
+    <div id="loading" class="loading hidden"><div class="spinner"></div><span id="loadingText">جاري جلب البيانات…</span></div>
+
+    <section id="result" class="hidden">
+      <div id="player" class="player"></div>
+
+      <div class="cards">
+        <div class="card" id="cardCurrent"></div>
+        <div class="card" id="cardPeak"></div>
+        <div class="card hmmr" id="cardHidden"></div>
+      </div>
+
+      <div class="panel">
+        <h2>تفاصيل تقدير الـ Hidden MMR</h2>
+        <div id="hmmrDetails" class="hmmr-details"></div>
+      </div>
+
+      <div class="panel">
+        <h2>تطوّر الـ RR (آخر المباريات)</h2>
+        <div id="chart" class="chart"></div>
+      </div>
+
+      <div class="panel">
+        <h2>لعبت معهم مؤخراً (نفس الفريق)</h2>
+        <div id="teammates" class="mates"></div>
+      </div>
+
+      <div class="panel">
+        <h2>تاريخ المباريات</h2>
+        <div class="legend">
+          <span><i class="pdot p0"></i>في البارتي معك</span>
+          <span><i class="pdot p1"></i><i class="pdot p2"></i>بارتي آخر (Premade)</span>
+          <span class="muted">اضغط على أي مباراة لعرض كل اللاعبين، وعلى أي اسم لفحصه</span>
+        </div>
+        <div id="matches" class="matches"></div>
+      </div>
+
+      <div class="panel">
+        <h2>الرانكات السابقة (حسب الموسم)</h2>
+        <div id="seasons" class="seasons"></div>
+      </div>
+    </section>
+
+    <section class="panel explain">
+      <h2>ما هو الـ Hidden MMR؟ وما هو متوسط اللوبي؟</h2>
+      <p><b>الـ MMR (Matchmaking Rating)</b> هو رقم مخفي تحسبه Riot لكل لاعب ويمثّل مستواك "الحقيقي" في نظرها. الرانك الظاهر (مثل Gold 2 و 45 RR) ليس هو المستوى الذي يُستخدم لإيجاد المباريات — بل الـ MMR المخفي.</p>
+      <ul>
+        <li><b>اللوبي (Lobby):</b> نظام المطابقة يضعك مع لاعبين قريبين من الـ MMR المخفي الخاص بك. لذلك متوسط رانكات اللاعبين التسعة الآخرين في مبارياتك هو أفضل مؤشر على الـ MMR الحقيقي.</li>
+        <li><b>الـ RR عند الفوز والخسارة:</b> إذا كان الـ MMR أعلى من رانكك، تكسب RR كثيراً عند الفوز (مثلاً +25) وتخسر قليلاً (−12) لأن اللعبة تريد رفعك إلى مستواك. وإذا كان أقل من رانكك يحدث العكس (+12 / −25).</li>
+        <li><b>إذا كان MMR = رانكك:</b> ستكسب وتخسر تقريباً نفس المقدار (حوالي ±18 إلى ±22).</li>
+      </ul>
+      <p class="muted">⚠️ Riot لا تكشف الـ MMR المخفي أبداً. الرقم المعروض هنا <b>تقدير</b> مبني على متوسط رانك اللوبي (وزن 60%) وفرق الـ RR بين الفوز والخسارة (وزن 40%). كلما لعبت مباريات أكثر، زادت دقة التقدير.</p>
+    </section>
+  </main>
+
+  <footer>البيانات من <a href="https://docs.henrikdev.xyz" target="_blank" rel="noopener">HenrikDev API</a> (غير رسمي). هذا المشروع غير تابع لـ Riot Games.</footer>
+
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

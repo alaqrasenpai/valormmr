@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ValorMMR — المباراة المباشرة</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="live.css" />
+</head>
+<body>
+  <header class="top">
+    <div class="brand">VALOR<span>MMR</span></div>
+    <nav class="nav">
+      <a href="./">بحث عن لاعب</a>
+      <a href="live.html" class="active">مباشر <i class="live-dot"></i></a>
+    </nav>
+  </header>
+
+  <main>
+    <div id="status" class="live-status"></div>
+
+    <section id="match" class="hidden">
+      <div id="matchHead" class="match-head"></div>
+      <div class="teams-live">
+        <div class="team-col">
+          <div class="team-title ally" id="allyTitle"></div>
+          <div id="allyList" class="plist"></div>
+        </div>
+        <div class="team-col" id="enemyCol">
+          <div class="team-title enemy" id="enemyTitle"></div>
+          <div id="enemyList" class="plist"></div>
+        </div>
+      </div>
+      <div class="legend">
+        <span><i class="pdot p0"></i>في البارتي معك</span>
+        <span><i class="pdot p1"></i><i class="pdot p2"></i><i class="pdot p3"></i>بارتي آخر (Premade)</span>
+        <span class="muted">اللاعب الذي أخفى اسمه يظهر "مخفي" كما في اللعبة.</span>
+      </div>
+    </section>
+
+    <section class="panel explain">
+      <h2>كيف تعمل الصفحة المباشرة؟</h2>
+      <ul>
+        <li>شغّل هذا الموقع على <b>نفس الجهاز</b> الذي تلعب عليه، ثم افتح VALORANT.</li>
+        <li>عند اختيار الإيجنت يظهر فريقك، وعند بداية المباراة يظهر الفريقان. الصفحة تتحدث تلقائياً كل بضع ثوانٍ.</li>
+        <li>البيانات تُقرأ من Riot Client على جهازك (قراءة فقط، لا تلمس ملفات اللعبة). هذه طريقة غير رسمية من Riot، استخدمها على مسؤوليتك.</li>
+      </ul>
+      <p class="muted">للتجربة بدون اللعبة: <a href="live.html?demo=ingame">مثال داخل مباراة</a> · <a href="live.html?demo=pregame">مثال اختيار الإيجنت</a></p>
+    </section>
+  </main>
+
+  <script src="config.js"></script>
+  <script src="live.js"></script>
+</body>
+</html>
