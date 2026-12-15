@@ -1,3 +1,6 @@
+import { lookupPlayer } from './shared/lookup.js';
+import { suggestNames, rememberPlayers } from './shared/names.js';
+
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const ICON = (t) => `https://media.valorant-api.com/competitivetiers/03621f52-342b-cf4e-4f86-9350a49c6d04/${t || 0}/smallicon.png`;
@@ -9,7 +12,8 @@ const ERRORS = {
   bad_id: 'اكتب الاسم بالشكل الصحيح: Name#Tag',
   not_found: 'اللاعب غير موجود أو لم يلعب رانكد مؤخراً. تأكد من الاسم والتاق والسيرفر.',
   rate_limit: 'تم تجاوز حد الطلبات في الـ API. انتظر دقيقة وحاول مجدداً.',
-  bad_key: 'مفتاح الـ API غير صالح. تحقق من HENRIK_API_KEY في ملف .env',
+  bad_key: 'مفتاح الـ API غير صالح أو منتهي.',
+  no_key: 'الموقع بدون مفتاح API بعد، لذلك البحث متوقف مؤقتاً.',
   no_server: 'الموقع غير متصل بسيرفر البيانات حالياً. حاول مرة أخرى بعد دقيقة.',
   api_error: 'حدث خطأ أثناء جلب البيانات من الـ API.',
 };
@@ -24,22 +28,31 @@ function timeAgo(iso) {
   return `منذ ${Math.round(s / 86400)} يوم`;
 }
 
+// hasKey=false -> sample data (local server without a key); request failed -> site offline
+const statusP = fetch('api/status').then((r) => r.json()).catch(() => ({ offline: true }));
+
 async function search(id, region) {
   $('#msg').classList.add('hidden');
   $('#result').classList.add('hidden');
   $('#loading').classList.remove('hidden');
   $('#loadingText').textContent = 'جاري جلب البيانات…';
-  const slow = setTimeout(() => { $('#loadingText').textContent = 'السيرفر يستيقظ، قد يأخذ ذلك حتى دقيقة…'; }, 6000);
+  const slow = setTimeout(() => { $('#loadingText').textContent = 'جاري تحليل آخر المباريات…'; }, 4000);
   try {
-    const qs = new URLSearchParams({ id, region });
-    const res = await fetch(`${API_BASE}/api/player?${qs}`);
-    const data = await res.json().catch(() => { throw Object.assign(new Error(), { code: 'no_server' }); });
-    if (!res.ok) throw Object.assign(new Error(data.message), { code: data.error });
+    const [name, tag] = id.split('#').map((s) => s?.trim());
+    if (!name || !tag) throw Object.assign(new Error(), { code: 'bad_id' });
+    const status = await statusP;
+    if (status.offline) throw Object.assign(new Error(), { code: 'no_server' });
+    const demo = new URLSearchParams(location.search).get('demo') === '1' || !status.hasKey;
+    const data = await lookupPlayer(name, tag, region, demo);
     render(data);
-    history.replaceState(null, '', `?${qs}`);
-    if (!data.demo) addRecent({ name: data.account.name, tag: data.account.tag, tier: data.current.tier });
+    history.replaceState(null, '', `?${new URLSearchParams({ id, region })}`);
+    if (!data.demo) {
+      addRecent({ name: data.account.name, tag: data.account.tag, tier: data.current.tier });
+      rememberPlayers([{ ...data.account, tier: data.current.tier }, ...data.matches.flatMap((m) => m.players.filter((p) => !p.isMe))]);
+    }
   } catch (e) {
-    $('#msg').textContent = ERRORS[e instanceof TypeError ? 'no_server' : e.code] || e.message || ERRORS.api_error;
+    if (!e.code) console.error(e);
+    $('#msg').textContent = ERRORS[e.code] || ERRORS.api_error;
     $('#msg').classList.remove('hidden');
   } finally {
     clearTimeout(slow);
@@ -217,7 +230,7 @@ $('#search').addEventListener('submit', (e) => {
 });
 
 /* ---------------- Autocomplete ----------------
- * Sources: (1) this browser's recent searches, (2) the server's name index (see lib/players.js),
+ * Sources: (1) this browser's recent searches, (2) the name index (see shared/names.js),
  * (3) a "search directly" row once a full Name#Tag is typed, for players in neither.
  */
 const RECENT_KEY = 'valormmr.recent';
@@ -271,7 +284,7 @@ async function updateAc() {
     .map((p) => ({ ...p, recent: true }));
   if (!q) return showAc(recent, q);
   try {
-    const server = await (await fetch(`${API_BASE}/api/suggest?q=${encodeURIComponent(q)}`)).json();
+    const server = await suggestNames(q);
     if (seq !== acSeq) return; // a newer keystroke won
     const seen = new Set(recent.map((p) => `${p.name}#${p.tag}`.toLowerCase()));
     const merged = [...recent, ...server.filter((p) => !seen.has(`${p.name}#${p.tag}`.toLowerCase()))];
@@ -322,7 +335,7 @@ acList.addEventListener('mousedown', (e) => {
 input.addEventListener('blur', () => setTimeout(closeAc, 100));
 
 // init
-fetch(`${API_BASE}/api/status`).then((r) => r.json()).then((s) => $('#demoBanner').classList.toggle('hidden', s.hasKey)).catch(() => {});
+statusP.then((s) => $('#demoBanner').classList.toggle('hidden', s.hasKey !== false));
 const q = new URLSearchParams(location.search);
 if (q.get('id')) {
   $('#riotId').value = q.get('id');

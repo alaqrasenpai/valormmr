@@ -1,15 +1,15 @@
+// Local server: serves the site, forwards lookups to HenrikDev with your key (same routes as the
+// Cloudflare Worker in worker/index.js), and powers the live match page from the game on this PC.
 import http from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { getAccount, getMmr, getMmrHistory, getMatches, ApiError } from './lib/henrik.js';
-import { normalizeMmr, normalizeHistory, normalizeMatches, estimateHiddenMmr, frequentTeammates } from './lib/analyze.js';
-import { initPlayers, rememberPlayer, suggest } from './lib/players.js';
-import { getLiveState, demoLiveState } from './lib/live.js';
-import { demoData } from './lib/demo.js';
+import { henrikRoute } from './lib/routes.js';
+import { getLiveState } from './lib/live.js';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
+const PUBLIC = path.join(ROOT, 'public');
 
 // Minimal .env loader (no dependencies)
 const envFile = path.join(ROOT, '.env');
@@ -20,60 +20,19 @@ if (existsSync(envFile)) {
   }
 }
 const API_KEY = process.env.HENRIK_API_KEY || '';
-initPlayers(process.env.DATA_DIR || path.join(ROOT, 'data'), API_KEY);
 const PORT = Number(process.env.PORT) || 3000;
 
-const MIME = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.png': 'image/png' };
+const MIME = {
+  '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript',
+  '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png',
+};
 
 function send(res, status, obj) {
-  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' });
+  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
   res.end(JSON.stringify(obj));
 }
 
-async function lookup(name, tag, region, demo) {
-  let account, mmr, history, matches;
-  if (demo) {
-    ({ account, mmr, history, matches } = demoData(name, tag));
-  } else {
-    account = await getAccount(API_KEY, name, tag);
-    region = region || account.data?.region || 'eu';
-    [mmr, history, matches] = await Promise.all([
-      getMmr(API_KEY, region, name, tag),
-      getMmrHistory(API_KEY, region, name, tag).catch(() => ({ data: [] })),
-      getMatches(API_KEY, region, name, tag).catch(() => ({ data: [] })),
-    ]);
-  }
-  const a = account.data;
-  const rank = normalizeMmr(mmr);
-  const hist = normalizeHistory(history);
-  const games = normalizeMatches(matches, a.puuid, hist);
-  if (!demo) {
-    rememberPlayer({ name: a.name, tag: a.tag, tier: rank.current.tier }, true);
-    for (const m of games) for (const p of m.players) if (!p.isMe) rememberPlayer(p);
-  }
-  return {
-    demo: !!demo,
-    account: { name: a.name, tag: a.tag, region: region || a.region, level: a.account_level, card: a.card?.wide ?? a.card?.small ?? null, cardSmall: a.card?.small ?? null },
-    ...rank,
-    history: hist,
-    matches: games,
-    teammates: frequentTeammates(games),
-    hiddenMmr: estimateHiddenMmr(rank.current, games, hist),
-  };
-}
-
-// Other sites (GitHub Pages, your domain) allowed to call this API from the browser.
-const ALLOWED_ORIGINS = new Set((process.env.ALLOWED_ORIGIN || '').split(',').map((s) => s.trim().replace(/\/$/, '')).filter(Boolean));
-
-const REGIONS = new Set(['', 'eu', 'na', 'ap', 'kr', 'latam', 'br']);
-
-// Every visitor shares one HenrikDev key (30 requests/min, up to 4 per lookup), so cap each visitor.
-const LOOKUPS_PER_MIN = 6;
-const visitors = new Map(); // ip -> { start, count }
-setInterval(() => {
-  for (const [ip, v] of visitors) if (Date.now() - v.start > 60_000) visitors.delete(ip);
-}, 60_000).unref();
-
+/* ---------------- visitors ---------------- */
 const forwarded = (req) => req.headers['x-forwarded-for'] || req.headers['cf-connecting-ip'] || req.headers.forwarded;
 const isLoopback = (req) => /^(::1|127\.|::ffff:127\.)/.test(req.socket.remoteAddress || '');
 
@@ -82,54 +41,50 @@ const isLoopback = (req) => /^(::1|127\.|::ffff:127\.)/.test(req.socket.remoteAd
 const isLocalVisitor = (req) =>
   isLoopback(req) && !forwarded(req) && /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i.test(req.headers.host || '');
 
+// If this server is ever exposed, every visitor shares one key (30 requests/min, 4 per lookup).
+const LOOKUPS_PER_MIN = 6;
+const visitors = new Map(); // ip -> { start, count }
+setInterval(() => {
+  for (const [ip, v] of visitors) if (Date.now() - v.start > 60_000) visitors.delete(ip);
+}, 60_000).unref();
+
 function overLimit(req) {
   if (isLocalVisitor(req)) return false;
-  // Cloudflare (also in front of Render) sets cf-connecting-ip; other proxies append the client address last.
   const ip = req.headers['cf-connecting-ip'] || String(req.headers['x-forwarded-for'] || '').split(',').pop().trim() || req.socket.remoteAddress;
   let v = visitors.get(ip);
   if (!v || Date.now() - v.start > 60_000) visitors.set(ip, (v = { start: Date.now(), count: 0 }));
   return ++v.count > LOOKUPS_PER_MIN;
 }
 
-const server = http.createServer((req, res) => {
-  handle(req, res).catch((e) => {
-    console.error('[request]', e.message);
-    if (!res.headersSent) send(res, 500, { error: 'api_error' });
-    else res.end();
-  });
-});
+/* ---------------- HenrikDev proxy (60 s cache) ---------------- */
+const cache = new Map(); // url -> { t, status, body }
 
-async function handle(req, res) {
-  if (ALLOWED_ORIGINS.size) {
-    res.setHeader('Vary', 'Origin');
-    if (ALLOWED_ORIGINS.has(req.headers.origin)) res.setHeader('Access-Control-Allow-Origin', req.headers.origin);
+async function proxy(req, res, pathname) {
+  const route = henrikRoute(pathname);
+  if (!route) return send(res, 400, { error: 'bad_id' });
+  if (!API_KEY) return send(res, 503, { error: 'no_key' });
+  if (route.kind === 'account' && overLimit(req)) return send(res, 429, { error: 'rate_limit' });
+
+  for (const [k, v] of cache) if (Date.now() - v.t > 60_000) cache.delete(k);
+  let hit = cache.get(route.url);
+  if (!hit) {
+    const upstream = await fetch(route.url, { headers: { Authorization: API_KEY, Accept: 'application/json' } });
+    hit = { t: Date.now(), status: upstream.status, body: Buffer.from(await upstream.arrayBuffer()) };
+    if (upstream.ok) cache.set(route.url, hit);
+    else console.error(`[${upstream.status}] ${route.kind} ${pathname}`);
   }
+  res.writeHead(hit.status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+  res.end(hit.body);
+}
+
+/* ---------------- routes ---------------- */
+async function handle(req, res) {
   let url;
   try { url = new URL(req.url, 'http://localhost'); } catch { return send(res, 400, { error: 'bad_request' }); }
 
-  if (url.pathname === '/api/player') {
-    const riotId = (url.searchParams.get('id') || '').trim();
-    const region = (url.searchParams.get('region') || '').trim().toLowerCase();
-    const [name, tag] = riotId.split('#').map((s) => s?.trim());
-    if (!name || !tag || name.length > 32 || tag.length > 16 || !REGIONS.has(region)) return send(res, 400, { error: 'bad_id' });
-    if (overLimit(req)) return send(res, 429, { error: 'rate_limit' });
-    const demo = url.searchParams.get('demo') === '1' || !API_KEY;
-    try {
-      return send(res, 200, await lookup(name, tag, region, demo));
-    } catch (e) {
-      const status = e instanceof ApiError ? e.status : 500;
-      console.error(`[${status}]`, e.message);
-      return send(res, status, { error: status === 404 ? 'not_found' : status === 429 ? 'rate_limit' : status === 401 || status === 403 ? 'bad_key' : 'api_error', message: e.message });
-    }
-  }
-
-  if (url.pathname === '/api/suggest') {
-    return send(res, 200, suggest((url.searchParams.get('q') || '').slice(0, 50)));
-  }
-
+  if (url.pathname === '/api/status') return send(res, 200, { hasKey: !!API_KEY });
+  if (url.pathname.startsWith('/api/h/')) return proxy(req, res, url.pathname);
   if (url.pathname === '/api/live') {
-    const demo = url.searchParams.get('demo');
-    if (demo) return send(res, 200, demoLiveState(demo === 'pregame' ? 'pregame' : 'ingame'));
     if (!isLocalVisitor(req)) return send(res, 200, { state: 'remote' });
     try {
       return send(res, 200, await getLiveState());
@@ -138,13 +93,12 @@ async function handle(req, res) {
       return send(res, 200, { state: 'error', message: e.message });
     }
   }
-
-  if (url.pathname === '/api/status') return send(res, 200, { hasKey: !!API_KEY });
+  if (url.pathname.startsWith('/api/')) return send(res, 404, { error: 'not_found' });
 
   // static files
-  const rel = url.pathname === '/' ? 'index.html' : url.pathname.slice(1);
-  const file = path.join(ROOT, 'public', path.normalize(rel));
-  if (!file.startsWith(path.join(ROOT, 'public') + path.sep)) { res.writeHead(403); return res.end(); }
+  const rel = url.pathname.endsWith('/') ? url.pathname + 'index.html' : url.pathname;
+  const file = path.join(PUBLIC, path.normalize(rel));
+  if (!file.startsWith(PUBLIC + path.sep)) { res.writeHead(403); return res.end(); }
   try {
     const body = await readFile(file);
     res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream' });
@@ -154,6 +108,14 @@ async function handle(req, res) {
   }
 }
 
+const server = http.createServer((req, res) => {
+  handle(req, res).catch((e) => {
+    console.error('[request]', e.message);
+    if (!res.headersSent) send(res, 502, { error: 'api_error' });
+    else res.end();
+  });
+});
+
 server.on('error', (e) => {
   if (e.code === 'EADDRINUSE') console.error(`Port ${PORT} is already in use — the server may already be running. Open http://localhost:${PORT} or change PORT in .env`);
   else console.error(e);
@@ -162,5 +124,5 @@ server.on('error', (e) => {
 
 server.listen(PORT, () => {
   console.log(`ValorMMR running on http://localhost:${PORT}`);
-  if (!API_KEY) console.log('No HENRIK_API_KEY in .env — running in DEMO mode (fake data).');
+  if (!API_KEY) console.log('No HENRIK_API_KEY in .env — player search shows sample data only.');
 });

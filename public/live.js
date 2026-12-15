@@ -1,4 +1,7 @@
+import { demoLiveState } from './shared/liveDemo.js';
+
 const $ = (s) => document.querySelector(s);
+const IS_LOCAL = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const signed = (n) => (n == null ? '' : n > 0 ? `+${n}` : `${n}`);
 
@@ -97,9 +100,10 @@ function render(d) {
 
 let timer = null, stop = false;
 async function poll() {
-  if (!IS_LOCAL && !demo) return render({ state: 'remote' });
+  if (demo) return render(demoLiveState(demo === 'pregame' ? 'pregame' : 'ingame'));
+  if (!IS_LOCAL) return render({ state: 'remote' });
   try {
-    const res = await fetch(`${API_BASE}/api/live${demo ? `?demo=${encodeURIComponent(demo)}` : ''}`);
+    const res = await fetch('api/live');
     const data = await res.json();
     stop = data.state === 'remote';
     render(data);

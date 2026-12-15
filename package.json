@@ -1,15 +1,20 @@
 {
   "name": "valormmr",
   "version": "1.0.0",
-  "description": "Valorant RR / rank history / hidden MMR estimator by Name#Tag",
-  "main": "server.js",
+  "description": "Valorant rank, match history and hidden MMR lookup by Name#Tag",
   "type": "module",
   "scripts": {
     "start": "node server.js",
-    "dev": "node --watch server.js"
+    "dev": "node --watch server.js",
+    "build-index": "node scripts/build-index.mjs",
+    "cf:dev": "wrangler dev",
+    "deploy": "node scripts/build-index.mjs && wrangler deploy"
   },
   "engines": {
     "node": ">=18"
   },
-  "license": "MIT"
+  "license": "MIT",
+  "devDependencies": {
+    "wrangler": "^4.173.1"
+  }
 }

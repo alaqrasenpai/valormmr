@@ -3,3 +3,6 @@ node_modules/
 data/
 .claude/
 *.log
+public/idx/
+.wrangler/
+.dev.vars
