@@ -1,6 +1,7 @@
 // Fetches a player through our proxy (/api/h/...) and builds the page data in the browser.
 import { normalizeMmr, normalizeHistory, normalizeMatches, estimateHiddenMmr, frequentTeammates } from './analyze.js';
 import { demoData } from './demo.js';
+import { API_BASE } from './config.js';
 
 export class LookupError extends Error {
   constructor(code, message) { super(message || code); this.code = code; }
@@ -11,7 +12,7 @@ const STATUS_CODES = { 404: 'not_found', 429: 'rate_limit', 401: 'bad_key', 403:
 async function api(kind, ...parts) {
   let res;
   try {
-    res = await fetch(`api/h/${kind}/${parts.map(encodeURIComponent).join('/')}`);
+    res = await fetch(`${API_BASE}/api/h/${kind}/${parts.map(encodeURIComponent).join('/')}`);
   } catch {
     throw new LookupError('no_server');
   }

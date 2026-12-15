@@ -31,14 +31,29 @@ async function proxy(request, env, ctx, url) {
   return res;
 }
 
+// The site on GitHub Pages (another origin) may read these responses.
+function withCors(res, request, env) {
+  const origin = request.headers.get('Origin');
+  const allowed = (env.ALLOWED_ORIGINS || '').split(',').map((s) => s.trim()).filter(Boolean);
+  if (!origin || !allowed.includes(origin)) return res;
+  const out = new Response(res.body, res);
+  out.headers.set('Access-Control-Allow-Origin', origin);
+  out.headers.append('Vary', 'Origin');
+  return out;
+}
+
 export default {
   async fetch(request, env, ctx) {
-    const url = new URL(request.url);
-    if (url.pathname === '/api/status') return json({ hasKey: !!env.HENRIK_API_KEY });
-    // The live page reads the game on the player's own PC; a hosted site never can.
-    if (url.pathname === '/api/live') return json({ state: 'remote' });
-    if (url.pathname.startsWith('/api/h/')) return proxy(request, env, ctx, url);
-    if (url.pathname.startsWith('/api/')) return json({ error: 'not_found' }, 404);
-    return env.ASSETS.fetch(request);
+    return withCors(await route(request, env, ctx), request, env);
   },
 };
+
+async function route(request, env, ctx) {
+  const url = new URL(request.url);
+  if (url.pathname === '/api/status') return json({ hasKey: !!env.HENRIK_API_KEY });
+  // The live page reads the game on the player's own PC; a hosted site never can.
+  if (url.pathname === '/api/live') return json({ state: 'remote' });
+  if (url.pathname.startsWith('/api/h/')) return proxy(request, env, ctx, url);
+  if (url.pathname.startsWith('/api/')) return json({ error: 'not_found' }, 404);
+  return env.ASSETS.fetch(request);
+}

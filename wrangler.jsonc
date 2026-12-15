@@ -2,15 +2,15 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "valormmr",
   "main": "worker/index.js",
-  // Needs alaqra.dev to be managed by Cloudflare (nameservers moved from Namecheap)
-  "routes": [{ "pattern": "valoran.alaqra.dev", "custom_domain": true }],
   "workers_dev": true,
   "compatibility_date": "2025-09-01",
   "assets": {
     "directory": "public",
     "binding": "ASSETS",
-    "run_worker_first": ["/api/*"]
+    "run_worker_first": ["/api/*", "/idx/*"]
   },
+  // Sites allowed to call this Worker from the browser (the GitHub Pages site on your domain)
+  "vars": { "ALLOWED_ORIGINS": "https://valorant.alaqra.dev" },
   // 6 player lookups per visitor per minute
   "ratelimits": [
     { "name": "LOOKUPS", "namespace_id": "1001", "simple": { "limit": 6, "period": 60 } }

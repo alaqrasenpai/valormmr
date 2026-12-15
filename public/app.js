@@ -1,5 +1,6 @@
 import { lookupPlayer } from './shared/lookup.js';
 import { suggestNames, rememberPlayers } from './shared/names.js';
+import { API_BASE } from './shared/config.js';
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -29,7 +30,7 @@ function timeAgo(iso) {
 }
 
 // hasKey=false -> sample data (local server without a key); request failed -> site offline
-const statusP = fetch('api/status').then((r) => r.json()).catch(() => ({ offline: true }));
+const statusP = fetch(`${API_BASE}/api/status`).then((r) => r.json()).catch(() => ({ offline: true }));
 
 async function search(id, region) {
   $('#msg').classList.add('hidden');

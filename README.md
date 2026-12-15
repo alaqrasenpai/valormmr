@@ -70,7 +70,7 @@ npx wrangler secret put HENRIK_API_KEY
 
 - المفتاح محفوظ كـ Secret في Cloudflare فقط، وليس داخل الملفات.
 - لكل زائر 6 عمليات بحث في الدقيقة (`ratelimits` في `wrangler.jsonc`)، لأن الكل يتشارك مفتاحاً واحداً (30 طلباً في الدقيقة).
-- الدومين الخاص: من لوحة Cloudflare → Workers → valormmr → Settings → Domains & Routes.
+- الدومين الخاص `valorant.alaqra.dev`: الواجهة على GitHub Pages (سجل CNAME في Namecheap يشير إلى `alaqrasenpai.github.io`، و`.github/workflows/pages.yml` ينشرها)، والبيانات من الـ Worker. الـ Worker يسمح فقط للمواقع المذكورة في `ALLOWED_ORIGINS` داخل `wrangler.jsonc`، وعنوانه مكتوب في `public/shared/config.js`.
 - الصفحة المباشرة لا تعمل من الإنترنت، لأنها تقرأ اللعبة من جهازك. استخدمها محلياً عبر `npm start`.
 
 ## الملفات

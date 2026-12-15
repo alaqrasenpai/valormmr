@@ -2,6 +2,7 @@
 //   1) idx/*.json  - every regional leaderboard (built by scripts/build-index.mjs, split by first letter)
 //   2) players this browser has seen in looked-up matches (localStorage)
 import { fold, shardFile } from './fold.js';
+import { API_BASE } from './config.js';
 
 const SEEN_KEY = 'valormmr.seen';
 const SEEN_MAX = 3000;
@@ -11,7 +12,7 @@ const prep = ([name, tag, tier]) => ({ name, tag, tier, fn: fold(name), ft: fold
 
 function loadShard(file) {
   if (!shards.has(file)) {
-    shards.set(file, fetch(file).then((r) => (r.ok ? r.json() : [])).then((list) => list.map(prep)).catch(() => []));
+    shards.set(file, fetch(`${API_BASE}/${file}`).then((r) => (r.ok ? r.json() : [])).then((list) => list.map(prep)).catch(() => []));
   }
   return shards.get(file);
 }
