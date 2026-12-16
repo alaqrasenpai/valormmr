@@ -1,4 +1,5 @@
 import { demoLiveState } from './shared/liveDemo.js';
+import { t } from './shared/i18n.js';
 
 const $ = (s) => document.querySelector(s);
 const IS_LOCAL = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
@@ -8,36 +9,32 @@ const signed = (n) => (n == null ? '' : n > 0 ? `+${n}` : `${n}`);
 const demo = new URLSearchParams(location.search).get('demo');
 const POLL_MS = 4000;
 
+// [icon, style] per state; the words come from i18n (st_<state>)
 const STATUS = {
-  no_client: ['⛔', 'Riot Client غير مشغّل', 'افتح VALORANT على هذا الجهاز وستظهر المباراة تلقائياً.', 'warn'],
-  not_logged_in: ['🔒', 'Riot Client مفتوح لكن بدون تسجيل دخول', 'سجّل الدخول وافتح VALORANT.', 'warn'],
-  no_region: ['🌍', 'لم يتم تحديد السيرفر', 'افتح VALORANT مرة واحدة على الأقل.', 'warn'],
-  remote: ['💻', 'الصفحة المباشرة تعمل على جهازك فقط', 'الموقع على الإنترنت لا يستطيع قراءة لعبتك. شغّل ValorMMR على جهازك وافتح http://localhost:3000/live.html', 'warn'],
-  loading: ['⏳', 'جاري تحديث الجلسة…', '', 'warn'],
-  error: ['⚠️', 'حدث خطأ', '', 'warn'],
-  menus: ['🏠', 'أنت في القائمة الرئيسية', 'ابدأ البحث عن مباراة — ستظهر البيانات عند اختيار الإيجنت.', 'ok'],
-  pregame: ['🎯', 'اختيار الإيجنت', 'فريقك فقط (اللعبة لا تكشف الخصم قبل بداية المباراة).', 'ok'],
-  ingame: ['⚔️', 'داخل المباراة', 'الفريقان ظاهران.', 'ok'],
+  no_client: ['⛔', 'warn'], not_logged_in: ['🔒', 'warn'], no_region: ['🌍', 'warn'], remote: ['💻', 'warn'],
+  loading: ['⏳', 'warn'], error: ['⚠️', 'warn'], menus: ['🏠', 'ok'], pregame: ['🎯', 'ok'], ingame: ['⚔️', 'ok'],
 };
 
-const QUEUES = { competitive: 'رانكد', unrated: 'غير مصنّف', swiftplay: 'Swiftplay', spikerush: 'Spike Rush', deathmatch: 'Deathmatch', premier: 'Premier', hurm: 'Team Deathmatch', ggteam: 'Escalation', '': 'مخصص' };
+const QUEUES = { competitive: 'q_competitive', unrated: 'q_unrated', swiftplay: 'Swiftplay', spikerush: 'Spike Rush', deathmatch: 'Deathmatch', premier: 'Premier', hurm: 'Team Deathmatch', ggteam: 'Escalation', '': 'q_custom' };
 
 function renderStatus(d) {
-  const [icon, title, sub, cls] = STATUS[d.state] || STATUS.error;
+  const state = STATUS[d.state] ? d.state : 'error';
+  const [icon, cls] = STATUS[state];
+  const [title, sub] = t(`st_${state}`);
   let extra = '';
-  if (d.state === 'menus' && d.me?.rank) extra = ` · رانكك: <b>${esc(d.me.rank.name)}</b> ${d.me.rank.rr} RR`;
-  if (d.pending) extra += ` · جاري جلب رانك ${d.pending} لاعب…`;
+  if (d.state === 'menus' && d.me?.rank) extra = ` · ${t('your_rank')}: <b>${esc(d.me.rank.name)}</b> ${d.me.rank.rr} RR`;
+  if (d.pending) extra += ` · ${t('fetching_ranks', d.pending)}`;
   $('#status').className = `live-status ${cls}`;
   $('#status').innerHTML = `
     <span class="st-icon">${icon}</span>
-    <div><div class="st-title">${title}${d.demo ? ' (مثال تجريبي)' : ''}</div>
+    <div><div class="st-title">${title}${d.demo ? t('demo_suffix') : ''}</div>
     <div class="st-sub">${esc(d.state === 'error' ? d.message : sub)}${extra}</div></div>`;
 }
 
 function rankBlock(p) {
   const r = p.rank;
-  if (!r) return p.rankError ? '<span class="muted">غير متاح</span>' : '<span class="skeleton"></span>';
-  const wr = r.games ? `${r.winRate}% فوز · ${r.games} مباراة` : 'لم يلعب هذا الآكت';
+  if (!r) return p.rankError ? `<span class="muted">${t('na')}</span>` : '<span class="skeleton"></span>';
+  const wr = r.games ? t('wr_games', r.winRate, r.games) : t('no_games_act');
   return `
     <div class="rk">
       <div class="txt">
@@ -47,32 +44,32 @@ function rankBlock(p) {
         <div class="peak">
           ${r.peak?.tier ? `<img src="${r.peak.icon}" alt="">Peak ${esc(r.peak.name)} <span dir="ltr">${esc(r.peak.season)}</span>` : ''}
         </div>
-        ${r.prev ? `<div class="peak"><img src="${r.prev.icon}" alt="">السابق ${esc(r.prev.name)}</div>` : ''}
+        ${r.prev ? `<div class="peak"><img src="${r.prev.icon}" alt="">${t('prev')} ${esc(r.prev.name)}</div>` : ''}
       </div>
       <img class="cur" src="${r.icon}" alt="">
     </div>`;
 }
 
 function playerRow(p) {
-  const dot = p.party == null ? '<i></i>' : `<i class="pdot p${Math.min(p.party, 4)}" title="${p.party === 0 ? 'في البارتي معك' : 'بارتي'}"></i>`;
+  const dot = p.party == null ? '<i></i>' : `<i class="pdot p${Math.min(p.party, 4)}" title="${p.party === 0 ? t('in_party') : t('party')}"></i>`;
   const id = p.name ? `${p.name}#${p.tag}` : null;
   const name = p.hidden
-    ? '<div class="nm hidden-name">مخفي (Incognito)</div>'
-    : `<div class="nm"><a href="./?id=${encodeURIComponent(id || '')}" target="_blank" title="فتح الصفحة الكاملة">${esc(p.name ?? '…')}<small>#${esc(p.tag ?? '')}</small></a></div>`;
+    ? `<div class="nm hidden-name">${t('hidden_name')}</div>`
+    : `<div class="nm"><a href="./?id=${encodeURIComponent(id || '')}" target="_blank" title="${t('open_full')}">${esc(p.name ?? '…')}<small>#${esc(p.tag ?? '')}</small></a></div>`;
   return `
     <div class="lp ${p.isMe ? 'me' : ''}">
       ${dot}
-      <img class="ag ${p.locked ? '' : 'picking'}" src="${p.agentIcon || ''}" alt="" title="${esc(p.agent || 'لم يختر بعد')}">
+      <img class="ag ${p.locked ? '' : 'picking'}" src="${p.agentIcon || ''}" alt="" title="${esc(p.agent || t('not_picked'))}">
       <div class="who">
         ${name}
-        <div class="sub">${esc(p.agent || 'يختار…')}${p.locked ? '' : ' (لم يثبّت)'}${p.level != null ? ` · مستوى ${p.level}` : ''}</div>
+        <div class="sub">${esc(p.agent || t('picking'))}${p.locked ? '' : t('not_locked')}${p.level != null ? ` · ${t('level_n', p.level)}` : ''}</div>
       </div>
       ${rankBlock(p)}
     </div>`;
 }
 
 function teamTitle(label, avg) {
-  return `${label}${avg ? `<span class="avg">متوسط الرانك <img src="${avg.icon}" alt="">${esc(avg.name)}</span>` : ''}`;
+  return `${label}${avg ? `<span class="avg">${t('team_avg')} <img src="${avg.icon}" alt="">${esc(avg.name)}</span>` : ''}`;
 }
 
 function render(d) {
@@ -85,16 +82,16 @@ function render(d) {
     ? `<div class="vs"><img src="${d.allyAvg.icon}" alt="">${d.allyAvg.value > d.enemyAvg.value ? '>' : d.allyAvg.value < d.enemyAvg.value ? '<' : '='}<img src="${d.enemyAvg.icon}" alt=""></div>`
     : '';
   $('#matchHead').innerHTML = `
-    <div><div class="mname">${esc(d.map)}</div><div class="mq">${esc(QUEUES[d.queue] ?? d.queue)} · ${esc(String(d.region).toUpperCase())}</div></div>
+    <div><div class="mname">${esc(d.map)}</div><div class="mq">${esc(QUEUES[d.queue] != null ? t(QUEUES[d.queue]) : d.queue)} · ${esc(String(d.region).toUpperCase())}</div></div>
     ${vs}
-    <span class="phase">${d.state === 'pregame' ? 'اختيار الإيجنت' : 'مباشر'}</span>`;
+    <span class="phase">${d.state === 'pregame' ? t('phase_pregame') : t('phase_live')}</span>`;
 
   const allies = d.players.filter((p) => p.team === 'ally');
   const enemies = d.players.filter((p) => p.team === 'enemy');
-  $('#allyTitle').innerHTML = teamTitle('فريقك', d.allyAvg);
+  $('#allyTitle').innerHTML = teamTitle(t('your_team'), d.allyAvg);
   $('#allyList').innerHTML = allies.map(playerRow).join('');
   $('#enemyCol').classList.toggle('hidden', !enemies.length);
-  $('#enemyTitle').innerHTML = teamTitle('الخصم', d.enemyAvg);
+  $('#enemyTitle').innerHTML = teamTitle(t('enemy'), d.enemyAvg);
   $('#enemyList').innerHTML = enemies.map(playerRow).join('');
 }
 
@@ -108,7 +105,7 @@ async function poll() {
     stop = data.state === 'remote';
     render(data);
   } catch {
-    render({ state: 'error', message: IS_LOCAL ? 'السيرفر المحلي لا يستجيب — تأكد أن npm start يعمل.' : 'الموقع غير متصل بسيرفر البيانات حالياً.' });
+    render({ state: 'error', message: IS_LOCAL ? t('local_down') : t('site_down') });
   }
   if (!demo && !stop) timer = setTimeout(poll, document.hidden ? POLL_MS * 3 : POLL_MS);
 }

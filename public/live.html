@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ValorMMR — المباراة المباشرة</title>
+  <title data-i18n="title_live">ValorMMR — المباراة المباشرة</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="style.css" />
@@ -13,8 +13,9 @@
   <header class="top">
     <div class="brand">VALOR<span>MMR</span></div>
     <nav class="nav">
-      <a href="./">بحث عن لاعب</a>
-      <a href="live.html" class="active">مباشر <i class="live-dot"></i></a>
+      <a href="./" data-i18n="nav_search">بحث عن لاعب</a>
+      <a href="live.html" class="active"><span data-i18n="nav_live">مباشر</span> <i class="live-dot"></i></a>
+      <button type="button" id="langBtn" class="lang-btn" data-i18n="lang_switch">English</button>
     </nav>
   </header>
 
@@ -34,13 +35,13 @@
         </div>
       </div>
       <div class="legend">
-        <span><i class="pdot p0"></i>في البارتي معك</span>
-        <span><i class="pdot p1"></i><i class="pdot p2"></i><i class="pdot p3"></i>بارتي آخر (Premade)</span>
-        <span class="muted">اللاعب الذي أخفى اسمه يظهر "مخفي" كما في اللعبة.</span>
+        <span><i class="pdot p0"></i><span data-i18n="legend_party">في البارتي معك</span></span>
+        <span><i class="pdot p1"></i><i class="pdot p2"></i><i class="pdot p3"></i><span data-i18n="legend_premade">بارتي آخر (Premade)</span></span>
+        <span class="muted" data-i18n="legend_hidden">اللاعب الذي أخفى اسمه يظهر "مخفي" كما في اللعبة.</span>
       </div>
     </section>
 
-    <section class="panel explain">
+    <section class="panel explain" data-i18n="live_explain">
       <h2>كيف تعمل الصفحة المباشرة؟</h2>
       <ul>
         <li>شغّل هذا الموقع على <b>نفس الجهاز</b> الذي تلعب عليه، ثم افتح VALORANT.</li>

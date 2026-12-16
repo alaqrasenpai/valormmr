@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ValorMMR — فحص الرانك والـ Hidden MMR</title>
+  <title data-i18n="title_search">ValorMMR — فحص الرانك والـ Hidden MMR</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="style.css" />
@@ -13,17 +13,18 @@
   <header class="top">
     <div class="brand">VALOR<span>MMR</span></div>
     <nav class="nav">
-      <a href="./" class="active">بحث عن لاعب</a>
-      <a href="live.html">مباشر <i class="live-dot"></i></a>
+      <a href="./" class="active" data-i18n="nav_search">بحث عن لاعب</a>
+      <a href="live.html"><span data-i18n="nav_live">مباشر</span> <i class="live-dot"></i></a>
+      <button type="button" id="langBtn" class="lang-btn" data-i18n="lang_switch">English</button>
     </nav>
     <form id="search" class="search" autocomplete="off">
       <div class="ac-wrap">
-        <input id="riotId" placeholder="الاسم#التاق  مثال: TenZ#0505" dir="ltr" required
+        <input id="riotId" placeholder="الاسم#التاق  مثال: TenZ#0505" data-i18n-ph="ph_riotid" dir="ltr" required
                role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="acList" />
         <ul id="acList" class="ac-list hidden" role="listbox"></ul>
       </div>
-      <select id="region" title="السيرفر">
-        <option value="">تلقائي</option>
+      <select id="region" title="السيرفر" data-i18n-title="region_title">
+        <option value="" data-i18n="region_auto">تلقائي</option>
         <option value="eu">EU</option>
         <option value="na">NA</option>
         <option value="ap">AP</option>
@@ -31,17 +32,17 @@
         <option value="latam">LATAM</option>
         <option value="br">BR</option>
       </select>
-      <button type="submit">بحث</button>
+      <button type="submit" data-i18n="btn_search">بحث</button>
     </form>
   </header>
 
-  <div id="demoBanner" class="banner hidden">
+  <div id="demoBanner" class="banner hidden" data-i18n="demo_banner">
     وضع تجريبي: لا يوجد مفتاح API — البيانات المعروضة وهمية. ضع <code>HENRIK_API_KEY</code> في ملف <code>.env</code> لعرض بيانات حقيقية.
   </div>
 
   <main>
     <div id="msg" class="msg hidden"></div>
-    <div id="loading" class="loading hidden"><div class="spinner"></div><span id="loadingText">جاري جلب البيانات…</span></div>
+    <div id="loading" class="loading hidden"><div class="spinner"></div><span id="loadingText" data-i18n="loading">جاري جلب البيانات…</span></div>
 
     <section id="result" class="hidden">
       <div id="player" class="player"></div>
@@ -53,37 +54,37 @@
       </div>
 
       <div class="panel">
-        <h2>تفاصيل تقدير الـ Hidden MMR</h2>
+        <h2 data-i18n="h_hmmr">تفاصيل تقدير الـ Hidden MMR</h2>
         <div id="hmmrDetails" class="hmmr-details"></div>
       </div>
 
       <div class="panel">
-        <h2>تطوّر الـ RR (آخر المباريات)</h2>
+        <h2 data-i18n="h_chart">تطوّر الـ RR (آخر المباريات)</h2>
         <div id="chart" class="chart"></div>
       </div>
 
       <div class="panel">
-        <h2>لعبت معهم مؤخراً (نفس الفريق)</h2>
+        <h2 data-i18n="h_mates">لعبت معهم مؤخراً (نفس الفريق)</h2>
         <div id="teammates" class="mates"></div>
       </div>
 
       <div class="panel">
-        <h2>تاريخ المباريات</h2>
+        <h2 data-i18n="h_matches">تاريخ المباريات</h2>
         <div class="legend">
-          <span><i class="pdot p0"></i>في البارتي معك</span>
-          <span><i class="pdot p1"></i><i class="pdot p2"></i>بارتي آخر (Premade)</span>
-          <span class="muted">اضغط على أي مباراة لعرض كل اللاعبين، وعلى أي اسم لفحصه</span>
+          <span><i class="pdot p0"></i><span data-i18n="legend_party">في البارتي معك</span></span>
+          <span><i class="pdot p1"></i><i class="pdot p2"></i><span data-i18n="legend_premade">بارتي آخر (Premade)</span></span>
+          <span class="muted" data-i18n="legend_click">اضغط على أي مباراة لعرض كل اللاعبين، وعلى أي اسم لفحصه</span>
         </div>
         <div id="matches" class="matches"></div>
       </div>
 
       <div class="panel">
-        <h2>الرانكات السابقة (حسب الموسم)</h2>
+        <h2 data-i18n="h_seasons">الرانكات السابقة (حسب الموسم)</h2>
         <div id="seasons" class="seasons"></div>
       </div>
     </section>
 
-    <section class="panel explain">
+    <section class="panel explain" data-i18n="explain">
       <h2>ما هو الـ Hidden MMR؟ وما هو متوسط اللوبي؟</h2>
       <p><b>الـ MMR (Matchmaking Rating)</b> هو رقم مخفي تحسبه Riot لكل لاعب ويمثّل مستواك "الحقيقي" في نظرها. الرانك الظاهر (مثل Gold 2 و 45 RR) ليس هو المستوى الذي يُستخدم لإيجاد المباريات — بل الـ MMR المخفي.</p>
       <ul>
@@ -95,7 +96,7 @@
     </section>
   </main>
 
-  <footer>البيانات من <a href="https://docs.henrikdev.xyz" target="_blank" rel="noopener">HenrikDev API</a> (غير رسمي). هذا المشروع غير تابع لـ Riot Games.</footer>
+  <footer data-i18n="footer">البيانات من <a href="https://docs.henrikdev.xyz" target="_blank" rel="noopener">HenrikDev API</a> (غير رسمي). هذا المشروع غير تابع لـ Riot Games.</footer>
 
   <script type="module" src="app.js"></script>
 </body>

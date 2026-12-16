@@ -1,6 +1,7 @@
 import { lookupPlayer } from './shared/lookup.js';
 import { suggestNames, rememberPlayers } from './shared/names.js';
 import { API_BASE } from './shared/config.js';
+import { t } from './shared/i18n.js';
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -9,24 +10,17 @@ const TIERS = ['Unrated', '', '', 'Iron 1', 'Iron 2', 'Iron 3', 'Bronze 1', 'Bro
   'Gold 1', 'Gold 2', 'Gold 3', 'Platinum 1', 'Platinum 2', 'Platinum 3', 'Diamond 1', 'Diamond 2', 'Diamond 3',
   'Ascendant 1', 'Ascendant 2', 'Ascendant 3', 'Immortal 1', 'Immortal 2', 'Immortal 3', 'Radiant'];
 
-const ERRORS = {
-  bad_id: 'اكتب الاسم بالشكل الصحيح: Name#Tag',
-  not_found: 'اللاعب غير موجود أو لم يلعب رانكد مؤخراً. تأكد من الاسم والتاق والسيرفر.',
-  rate_limit: 'تم تجاوز حد الطلبات في الـ API. انتظر دقيقة وحاول مجدداً.',
-  bad_key: 'مفتاح الـ API غير صالح أو منتهي.',
-  no_key: 'الموقع بدون مفتاح API بعد، لذلك البحث متوقف مؤقتاً.',
-  no_server: 'الموقع غير متصل بسيرفر البيانات حالياً. حاول مرة أخرى بعد دقيقة.',
-  api_error: 'حدث خطأ أثناء جلب البيانات من الـ API.',
-};
+const ERROR_CODES = ['bad_id', 'not_found', 'rate_limit', 'bad_key', 'no_key', 'no_server', 'api_error'];
+const errorText = (code) => t(`err_${ERROR_CODES.includes(code) ? code : 'api_error'}`);
 
 const signed = (n) => (n == null ? '—' : n > 0 ? `+${n}` : `${n}`);
 const cls = (n) => (n > 0 ? 'pos' : n < 0 ? 'neg' : '');
 function timeAgo(iso) {
   if (!iso) return '';
   const s = (Date.now() - new Date(iso)) / 1000;
-  if (s < 3600) return `منذ ${Math.max(1, Math.round(s / 60))} دقيقة`;
-  if (s < 86400) return `منذ ${Math.round(s / 3600)} ساعة`;
-  return `منذ ${Math.round(s / 86400)} يوم`;
+  if (s < 3600) return t('ago_min', Math.max(1, Math.round(s / 60)));
+  if (s < 86400) return t('ago_hour', Math.round(s / 3600));
+  return t('ago_day', Math.round(s / 86400));
 }
 
 // hasKey=false -> sample data (local server without a key); request failed -> site offline
@@ -36,8 +30,8 @@ async function search(id, region) {
   $('#msg').classList.add('hidden');
   $('#result').classList.add('hidden');
   $('#loading').classList.remove('hidden');
-  $('#loadingText').textContent = 'جاري جلب البيانات…';
-  const slow = setTimeout(() => { $('#loadingText').textContent = 'جاري تحليل آخر المباريات…'; }, 4000);
+  $('#loadingText').textContent = t('loading');
+  const slow = setTimeout(() => { $('#loadingText').textContent = t('loading_slow'); }, 4000);
   try {
     const [name, tag] = id.split('#').map((s) => s?.trim());
     if (!name || !tag) throw Object.assign(new Error(), { code: 'bad_id' });
@@ -53,7 +47,7 @@ async function search(id, region) {
     }
   } catch (e) {
     if (!e.code) console.error(e);
-    $('#msg').textContent = ERRORS[e.code] || ERRORS.api_error;
+    $('#msg').textContent = errorText(e.code);
     $('#msg').classList.remove('hidden');
   } finally {
     clearTimeout(slow);
@@ -69,22 +63,22 @@ function render(d) {
     ${a.cardSmall ? `<img src="${esc(a.cardSmall)}" alt="">` : ''}
     <div>
       <div class="pname">${esc(a.name)} <small>#${esc(a.tag)}</small></div>
-      <div class="meta">المستوى ${esc(a.level)} · السيرفر ${esc(String(a.region).toUpperCase())}</div>
+      <div class="meta">${t('level_region', esc(a.level), esc(String(a.region).toUpperCase()))}</div>
     </div>`;
 
   const c = d.current;
   $('#cardCurrent').innerHTML = `
     <img src="${c.icon}" alt="">
-    <div><div class="label">الرانك الحالي</div>
+    <div><div class="label">${t('current_rank')}</div>
       <div class="value">${esc(c.name)}</div>
-      <div class="sub">${c.tier >= 3 ? `${c.rr} RR · آخر تغيير <span class="${cls(c.lastChange)}">${signed(c.lastChange)}</span>` : 'لم يحدد بعد'}</div></div>`;
+      <div class="sub">${c.tier >= 3 ? `${c.rr} RR · ${t('last_change')} <span class="${cls(c.lastChange)}">${signed(c.lastChange)}</span>` : t('unranked_yet')}</div></div>`;
 
   const p = d.peak;
   $('#cardPeak').innerHTML = `
     <img src="${p.icon}" alt="">
-    <div><div class="label">أعلى رانك (Peak)</div>
+    <div><div class="label">${t('peak_rank')}</div>
       <div class="value">${esc(p.name)}</div>
-      <div class="sub" dir="ltr" style="text-align:right">${esc(String(p.season).toUpperCase())}</div></div>`;
+      <div class="sub"><span dir="ltr">${esc(String(p.season).toUpperCase())}</span></div></div>`;
 
   renderHidden(d.hiddenMmr, c);
   renderChart(d.history);
@@ -95,36 +89,30 @@ function render(d) {
 }
 
 function renderHidden(h, c) {
-  const diffTxt = h.diff == null ? '' : `${signed(h.diff)} نقطة عن رانكك`;
-  const conf = { high: 'ثقة عالية', medium: 'ثقة متوسطة', low: 'ثقة منخفضة' }[h.confidence];
+  const diffTxt = h.diff == null ? '' : t('pts_vs_rank', signed(h.diff));
+  const conf = h.confidence ? t(`conf_${h.confidence}`) : '';
   $('#cardHidden').innerHTML = `
     <img src="${h.estimateIcon}" alt="">
-    <div><div class="label">الـ Hidden MMR المقدّر</div>
-      <div class="value">${h.estimateElo == null ? 'غير معروف' : esc(h.estimateName)}</div>
+    <div><div class="label">${t('est_hmmr')}</div>
+      <div class="value">${h.estimateElo == null ? t('unknown') : esc(h.estimateName)}</div>
       <div class="sub"><span class="${cls(h.diff)}">${diffTxt}</span> · ${conf}</div></div>`;
 
-  const verdicts = {
-    higher: `🔼 الـ MMR المخفي <b>أعلى</b> من رانكك الظاهر — اللعبة ترى أنك تستحق رانك أعلى، لذلك تكسب RR أكثر مما تخسر وستصعد بسرعة إن استمررت بالفوز.`,
-    lower: `🔽 الـ MMR المخفي <b>أقل</b> من رانكك الظاهر — تكسب RR قليلاً وتخسر كثيراً. تحتاج إلى سلسلة انتصارات لرفع الـ MMR قبل أن يستقر رانكك.`,
-    matched: `⚖️ الـ MMR المخفي <b>مطابق تقريباً</b> لرانكك الحالي — الكسب والخسارة في الـ RR متوازنان.`,
-    unknown: `لا توجد بيانات كافية لتقدير الـ MMR المخفي (اللاعب غير مصنّف أو لم يلعب رانكد مؤخراً).`,
-  };
   const notes = [];
-  if (h.notes.includes('few_matches')) notes.push('عدد المباريات المتاحة قليل، التقدير تقريبي.');
-  if (h.notes.includes('immortal_plus')) notes.push('في Immortal+ يعتمد الـ RR على الليدربورد، لذا التقدير أقل دقة.');
+  if (h.notes.includes('few_matches')) notes.push(t('note_few'));
+  if (h.notes.includes('immortal_plus')) notes.push(t('note_immortal'));
 
   $('#hmmrDetails').innerHTML = `
-    <div class="stat"><div class="k">متوسط رانك اللوبي (${h.lobbyMatches} مباراة)</div>
+    <div class="stat"><div class="k">${t('lobby_avg_n', h.lobbyMatches)}</div>
       <div class="v">${h.lobbyName ? `<img src="${h.lobbyIcon}" alt="">${esc(h.lobbyName)}` : '—'}</div></div>
-    <div class="stat"><div class="k">متوسط الكسب عند الفوز</div><div class="v pos" dir="ltr" style="justify-content:flex-end">${h.avgWinRR == null ? '—' : '+' + h.avgWinRR}</div></div>
-    <div class="stat"><div class="k">متوسط الخسارة عند الهزيمة</div><div class="v neg" dir="ltr" style="justify-content:flex-end">${h.avgLossRR == null ? '—' : '-' + h.avgLossRR}</div></div>
-    <div class="stat"><div class="k">MMR التقديري (رقم)</div><div class="v">${h.estimateElo ?? '—'} <small class="muted">/ الحالي ${h.currentElo ?? '—'}</small></div></div>
-    <div class="verdict ${h.verdict}">${verdicts[h.verdict]}${notes.length ? `<br><small class="muted">${notes.join(' ')}</small>` : ''}</div>`;
+    <div class="stat"><div class="k">${t('avg_win')}</div><div class="v pos"><span dir="ltr">${h.avgWinRR == null ? '—' : '+' + h.avgWinRR}</span></div></div>
+    <div class="stat"><div class="k">${t('avg_loss')}</div><div class="v neg"><span dir="ltr">${h.avgLossRR == null ? '—' : '-' + h.avgLossRR}</span></div></div>
+    <div class="stat"><div class="k">${t('est_number')}</div><div class="v">${h.estimateElo ?? '—'} <small class="muted">/ ${t('current_short')} ${h.currentElo ?? '—'}</small></div></div>
+    <div class="verdict ${h.verdict}">${t(`v_${h.verdict}`)}${notes.length ? `<br><small class="muted">${notes.join(' ')}</small>` : ''}</div>`;
 }
 
 function renderChart(history) {
   const pts = history.filter((h) => h.elo != null).slice(0, 30).reverse();
-  if (pts.length < 2) { $('#chart').innerHTML = '<div class="empty">لا توجد بيانات كافية.</div>'; return; }
+  if (pts.length < 2) { $('#chart').innerHTML = `<div class="empty">${t('not_enough')}</div>`; return; }
   const W = 1000, H = 220, P = 34;
   const elos = pts.map((p) => p.elo);
   let min = Math.floor((Math.min(...elos) - 20) / 100) * 100;
@@ -147,7 +135,7 @@ function renderChart(history) {
 }
 
 function renderMatches(matches) {
-  if (!matches.length) { $('#matches').innerHTML = '<div class="muted">لا توجد مباريات تنافسية حديثة.</div>'; return; }
+  if (!matches.length) { $('#matches').innerHTML = `<div class="muted">${t('no_matches')}</div>`; return; }
   $('#matches').innerHTML = matches.map((m) => {
     const team = (t) => m.players.filter((p) => p.team === t).map((p) => `
       <div class="pl ${p.isMe ? 'me' : ''}">
@@ -162,7 +150,7 @@ function renderMatches(matches) {
       <span class="chip ${p.party === 0 ? 'party' : ''}" data-id="${esc(p.name)}#${esc(p.tag)}" title="${esc(p.name)}#${esc(p.tag)} · ${esc(p.agent)} · ${esc(p.tierName)}">
         <img src="${p.agentIcon || ''}" alt=""><span class="nm">${esc(p.name)}</span><img src="${p.tierIcon}" alt="">
       </span>`).join('');
-    const partyTxt = m.partySize > 1 ? `<span class="party-badge">بارتي ${m.partySize}</span>` : '';
+    const partyTxt = m.partySize > 1 ? `<span class="party-badge">${t('party_n', m.partySize)}</span>` : '';
     return `
     <div class="match ${m.result}">
       <div class="row">
@@ -170,43 +158,43 @@ function renderMatches(matches) {
         <div><div class="map">${esc(m.map)}</div><div class="date">${timeAgo(m.date)} · ${esc(m.agent || '')}${partyTxt}</div></div>
         <div class="score">${esc(m.score)}</div>
         <div class="kda">${m.kills}/${m.deaths}/${m.assists}<small>ACS ${m.acs} · HS ${m.hsPct}%</small></div>
-        <div class="lobby" title="متوسط رانك اللاعبين الآخرين"><img src="${m.lobbyAvgIcon}" alt="">
-          <div>لوبي: ${esc(m.lobbyAvgName)}<br><small class="muted">فريقك ${esc(m.teamAvgName)} · الخصم ${esc(m.enemyAvgName)}</small></div></div>
+        <div class="lobby" title="${t('lobby_title')}"><img src="${m.lobbyAvgIcon}" alt="">
+          <div>${t('lobby')}: ${esc(m.lobbyAvgName)}<br><small class="muted">${t('your_team')} ${esc(m.teamAvgName)} · ${t('enemy')} ${esc(m.enemyAvgName)}</small></div></div>
         <div class="rr ${cls(m.rrChange)}">${m.rrChange == null ? '—' : signed(m.rrChange)}</div>
         <div class="chev">▾</div>
       </div>
-      <div class="strip"><span class="lbl">فريقك:</span>${strip}</div>
+      <div class="strip"><span class="lbl">${t('your_team')}:</span>${strip}</div>
       <div class="detail"><div class="teams">
-        <div class="team ally"><h4>فريقك</h4>${team('ally')}</div>
-        <div class="team enemy"><h4>الخصم</h4>${team('enemy')}</div>
+        <div class="team ally"><h4>${t('your_team')}</h4>${team('ally')}</div>
+        <div class="team enemy"><h4>${t('enemy')}</h4>${team('enemy')}</div>
       </div></div>
     </div>`;
   }).join('');
 }
 
-const partyDot = (idx) => (idx == null ? '<i></i>' : `<i class="pdot p${Math.min(idx, 4)}" title="${idx === 0 ? 'في البارتي معك' : 'بارتي آخر'}"></i>`);
+const partyDot = (idx) => (idx == null ? '<i></i>' : `<i class="pdot p${Math.min(idx, 4)}" title="${idx === 0 ? t('in_party') : t('other_party')}"></i>`);
 
 function renderTeammates(list) {
-  if (!list.length) { $('#teammates').innerHTML = '<div class="muted">لم يتكرر أي لاعب معك في الفريق ضمن آخر المباريات.</div>'; return; }
-  $('#teammates').innerHTML = list.map((t) => `
-    <div class="mate ${t.party ? 'party' : ''}" data-id="${esc(t.name)}#${esc(t.tag)}">
-      <img src="${t.tierIcon}" alt="" title="${esc(t.tierName)}">
+  if (!list.length) { $('#teammates').innerHTML = `<div class="muted">${t('no_mates')}</div>`; return; }
+  $('#teammates').innerHTML = list.map((m) => `
+    <div class="mate ${m.party ? 'party' : ''}" data-id="${esc(m.name)}#${esc(m.tag)}">
+      <img src="${m.tierIcon}" alt="" title="${esc(m.tierName)}">
       <div>
-        <div class="nm">${esc(t.name)}<small>#${esc(t.tag)}</small></div>
-        <div class="info">${t.games} مباراة معاً · ${t.wins} فوز (${Math.round((t.wins / t.games) * 100)}%)${t.topAgent ? ` · ${esc(t.topAgent)}` : ''}</div>
-        ${t.party ? `<div class="info" style="color:var(--gold)">في البارتي معك ${t.party} مرة</div>` : ''}
+        <div class="nm">${esc(m.name)}<small>#${esc(m.tag)}</small></div>
+        <div class="info">${t('mate_info', m.games, m.wins, Math.round((m.wins / m.games) * 100))}${m.topAgent ? ` · ${esc(m.topAgent)}` : ''}</div>
+        ${m.party ? `<div class="info" style="color:var(--gold)">${t('mate_party', m.party)}</div>` : ''}
       </div>
     </div>`).join('');
 }
 
 function renderSeasons(seasons) {
-  if (!seasons.length) { $('#seasons').innerHTML = '<div class="muted">لا يوجد تاريخ مواسم.</div>'; return; }
+  if (!seasons.length) { $('#seasons').innerHTML = `<div class="muted">${t('no_seasons')}</div>`; return; }
   $('#seasons').innerHTML = seasons.map((s) => `
     <div class="season">
       <div class="s">${esc(s.season)}</div>
       <img src="${s.icon}" alt="">
       <div class="t">${esc(s.name)}</div>
-      <div class="wr">${s.games ? `${s.wins} فوز / ${s.games} مباراة (${Math.round((s.wins / s.games) * 100)}%)` : ''}</div>
+      <div class="wr">${s.games ? t('season_wr', s.wins, s.games, Math.round((s.wins / s.games) * 100)) : ''}</div>
     </div>`).join('');
 }
 
@@ -265,12 +253,12 @@ function showAc(items, q) {
   acActive = -1;
   if (!items.length) {
     if (!q) return closeAc();
-    acList.innerHTML = '<div class="ac-hint">لا يوجد اسم مطابق في القائمة. اكتب الاسم كاملاً مع التاق: Name#Tag</div>';
+    acList.innerHTML = `<div class="ac-hint">${t('ac_none')}</div>`;
   } else acList.innerHTML = items.map((p, i) => `
     <li role="option" data-i="${i}">
       <img src="${ICON(p.tier)}" alt="">
       <span>${highlight(p.name, q.split('#')[0].trim())}<span class="t">#${esc(p.tag)}</span></span>
-      <span class="src">${p.direct ? 'بحث مباشر ↵' : p.recent ? 'بحث سابق' : TIERS[p.tier] || ''}</span>
+      <span class="src">${p.direct ? t('ac_direct') : p.recent ? t('ac_recent') : TIERS[p.tier] || ''}</span>
     </li>`).join('');
   acList.classList.remove('hidden');
   input.setAttribute('aria-expanded', 'true');
